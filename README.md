@@ -85,6 +85,20 @@ checks the token itself (defence in depth). The steps below use the services' ow
 5. As the admin (`ZEROSUM_ADMIN_EMAIL` in `.env`): `POST :8083/api/v1/admin/reconciliation/run` compares every
    ledger balance with account-service; `GET :8083/api/v1/admin/reconciliation/reports` lists past runs.
 
+## Frontend
+
+React + TypeScript (Vite) in [frontend/](frontend): login/register, dashboard (accounts, deposit, alerts), transfer
+(new `Idempotency-Key` per submit, polls until `COMPLETED`/`FAILED`), history (transfers + ledger lines) and, for
+the admin, reconciliation.
+
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:5173, /api proxied to the gateway on :8080
+```
+
+The API base URL comes only from `VITE_API_BASE_URL` (default `/api`). Every request sends
+`ngrok-skip-browser-warning: true`; network errors and 502/503/504 show "Backend is offline. The demo server may be
+sleeping."
+
 ## Tests
 
 - `./mvnw test`: unit tests only (fast, no Docker).
