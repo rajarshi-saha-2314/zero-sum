@@ -25,6 +25,7 @@ public class RouteConfig {
             r ->
                 r.path("/api/v1/ledger/**", "/api/v1/admin/reconciliation/**")
                     .uri(uris.ledgerUri()))
+        .route("notification", r -> r.path("/api/v1/notifications/**").uri(uris.notificationUri()))
         .build();
   }
 }

@@ -1,6 +1,52 @@
 spring:
   application:
     name: notification-service
+  # Local runs read secrets from the repo's .env (git-ignored). In Docker, real env vars are used.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/notification_db
+    username: notification_user
+    password: ${NOTIFICATION_DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
 
 server:
   port: 8084
+
+zerosum:
+  # notification-service only consumes; it publishes nothing.
+  outbox:
+    enabled: false
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: zerosum
+      ttl: PT1H
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "

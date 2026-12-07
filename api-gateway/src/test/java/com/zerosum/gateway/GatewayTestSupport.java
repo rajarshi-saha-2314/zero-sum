@@ -21,6 +21,7 @@ final class GatewayTestSupport {
     registry.add("zerosum.gateway.routes.account-uri", StubBackend::url);
     registry.add("zerosum.gateway.routes.payment-uri", StubBackend::url);
     registry.add("zerosum.gateway.routes.ledger-uri", StubBackend::url);
+    registry.add("zerosum.gateway.routes.notification-uri", StubBackend::url);
   }
 
   static String token(String role) {

@@ -46,6 +46,7 @@ class GatewayRoutingTest {
 
     get("/api/v1/accounts", token).expectStatus().isOk();
     get("/api/v1/ledger/accounts/1/entries", token).expectStatus().isOk();
+    get("/api/v1/notifications", token).expectStatus().isOk();
   }
 
   @Test

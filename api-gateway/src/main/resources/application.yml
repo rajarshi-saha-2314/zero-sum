@@ -20,6 +20,7 @@ zerosum:
       account-uri: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
       payment-uri: ${PAYMENT_SERVICE_URL:http://localhost:8082}
       ledger-uri: ${LEDGER_SERVICE_URL:http://localhost:8083}
+      notification-uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
     rate-limit:
       requests-per-minute: ${RATE_LIMIT_PER_MINUTE:600}
     max-request-bytes: 65536

@@ -35,10 +35,11 @@ docker compose up -d --wait
 With the infrastructure up, from the repo root (so the service finds `.env`):
 
 ```bash
-./mvnw -pl account-service,payment-service,ledger-service,api-gateway -am package -DskipTests
+./mvnw -pl account-service,payment-service,ledger-service,notification-service,api-gateway -am package -DskipTests
 java -jar account-service/target/account-service-0.1.0-SNAPSHOT.jar   # port 8081
 java -jar payment-service/target/payment-service-0.1.0-SNAPSHOT.jar   # port 8082, calls 8081 + 8083
 java -jar ledger-service/target/ledger-service-0.1.0-SNAPSHOT.jar     # port 8083, calls 8081
+java -jar notification-service/target/notification-service-0.1.0-SNAPSHOT.jar # port 8084, Kafka only
 java -jar api-gateway/target/api-gateway-0.1.0-SNAPSHOT.jar           # port 8080, the only public entry point
 ```
 
@@ -48,6 +49,7 @@ java -jar api-gateway/target/api-gateway-0.1.0-SNAPSHOT.jar           # port 808
 | account-service | 8081 | http://localhost:8081/swagger-ui/index.html |
 | payment-service | 8082 | http://localhost:8082/swagger-ui/index.html |
 | ledger-service | 8083 | http://localhost:8083/swagger-ui/index.html |
+| notification-service | 8084 | http://localhost:8084/swagger-ui/index.html |
 
 Services find each other via `ACCOUNT_SERVICE_URL` (default `http://localhost:8081`) and talk through Kafka
 (`KAFKA_BOOTSTRAP_SERVERS`, default `localhost:9094`). Transfers run as an orchestrated Saga with a
@@ -55,6 +57,11 @@ Transactional Outbox: see [docs/transfer-saga-sequence.md](docs/transfer-saga-se
 
 ledger-service connects as `ledger_app`, which may only read and append to the journal; Flyway migrates as the owner
 `ledger_user`. Both roles are created by `deploy/postgres/init` on a fresh volume (`docker compose down -v` to recreate).
+
+notification-service subscribes to `zerosum.transfer.events` and alerts the sender (and, on success, the receiver)
+through every `NotificationChannel` bean: mock Email and SMS channels that only log (Observer pattern; a new channel
+is a new bean). Alerts are stored and listed at `GET /api/v1/notifications`; redelivered events are dropped by
+message id.
 
 ### API gateway
 

@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record GatewayProperties(
     Routes routes, RateLimit rateLimit, long maxRequestBytes, List<String> corsAllowedOrigins) {
 
-  public record Routes(String accountUri, String paymentUri, String ledgerUri) {}
+  public record Routes(
+      String accountUri, String paymentUri, String ledgerUri, String notificationUri) {}
 
   public record RateLimit(int requestsPerMinute) {}
 }
