@@ -146,8 +146,8 @@ mint tokens. In production I'd use RS256/JWKS so only the issuer holds the priva
 **What did you do because the demo URL is public?**
 Only the gateway is published. It routes `/api/**` only, requires a JWT except for register/login, rate-limits per
 client IP (429 `RATE_LIMITED`), caps bodies at 64 KB (413), and serves only `/livez`/`/readyz`. Actuator is on an
-unpublished port, and Swagger is disabled in the `demo` profile. Secrets are never committed: `.env` is git-ignored,
-and the ngrok token lives only in ngrok's own user config.
+unpublished port, and Swagger is disabled in the `demo` profile. Secrets are never committed: they live in `.env` (git-ignored),
+including the ngrok token, which the start script hands only to the ngrok process.
 
 **Why no CORS?**
 The browser only ever calls the relative `/api` path. Vercel's rewrite (and the Vite proxy / nginx locally)

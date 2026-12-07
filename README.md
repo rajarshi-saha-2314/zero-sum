@@ -194,21 +194,31 @@ through the rewrite, so there is no CORS ([ADR 0004](docs/decisions/0004-cors-an
 
 One-time setup (you do these; nothing in this repo touches your accounts):
 
-1. Install ngrok and run `ngrok config add-authtoken <token>`. The token is saved in ngrok's own config in your
-   user profile, never in this repo. In the ngrok dashboard, claim your free static domain.
-2. Put the domain in two places:
-   - `frontend/vercel.json`: replace `<NGROK_DOMAIN>` in `"destination": "https://<NGROK_DOMAIN>/api/:path*"`
-     (domain only, e.g. `your-name.ngrok-free.app`), then commit.
-   - `deploy/ngrok/ngrok.yml`: `cp deploy/ngrok/ngrok.yml.example deploy/ngrok/ngrok.yml` and replace
-     `<NGROK_DOMAIN>`. This file is git-ignored.
+1. Install ngrok (v3). In the ngrok dashboard, copy your authtoken and claim your free static domain.
+2. Fill in the demo block of `.env` (git-ignored, never committed):
+
+   ```properties
+   NGROK_AUTHTOKEN=<your token>
+   NGROK_DOMAIN=your-name.ngrok-free.app
+   VERCEL_APP_URL=https://<project>.vercel.app      # after step 3
+   LOCAL_GATEWAY_URL=http://localhost:8080
+   LOCAL_FRONTEND_URL=http://localhost:3000
+   ```
 3. In Vercel, import the GitHub repo: root directory `frontend`, framework Vite, build command `npm run build`,
-   output directory `dist`, environment variable `VITE_API_BASE_URL=/api`.
+   output directory `dist`, environment variable `VITE_API_BASE_URL=/api`. Put the resulting URL in `VERCEL_APP_URL`.
 
 Before each demo:
 
-4. Run `scripts/start-demo.ps1` (Windows) or `scripts/start-demo.sh`. It starts the stack with the demo override,
-   waits for `/readyz`, starts the tunnel and prints the URLs. Open the Vercel URL from another device or network
-   (e.g. a phone on mobile data) to confirm. Stop with `scripts/stop-demo.ps1` / `.sh`.
+4. Run `scripts/start-demo.ps1` (Windows) or `scripts/start-demo.sh`. It:
+   - writes `NGROK_DOMAIN` into the rewrite in `frontend/vercel.json`. Vercel can't read `.env`, so the first time
+     (or after changing domains) it asks you to commit and push that file so Vercel redeploys.
+   - starts the stack with the demo override and waits for `/readyz`;
+   - starts `ngrok http 8080 --url https://$NGROK_DOMAIN`, passing the token only to the ngrok process;
+   - checks `https://$NGROK_DOMAIN/readyz` and that `$VERCEL_APP_URL/api/...` reaches the gateway (expects 401);
+   - prints the demo, public API and local URLs.
+
+   Open the Vercel URL from another device or network (e.g. a phone on mobile data) to confirm. Stop with
+   `scripts/stop-demo.ps1` / `.sh`.
 
 Troubleshooting:
 
@@ -307,7 +317,7 @@ api-gateway/           Spring Cloud Gateway: JWT, routing, rate limit, size limi
 frontend/              React + TypeScript SPA (Vite), nginx image, vercel.json
 e2e-tests/             Selenium + TestNG (Page Object Model)
 load-tests/            JMeter plan and results
-deploy/                Dockerfile, Postgres init, Prometheus, Grafana, demo override, ngrok example
+deploy/                Dockerfile, Postgres init, Prometheus, Grafana, demo override
 scripts/               start/stop demo
 docs/                  Saga sequence, ADRs, interview notes
 ```
