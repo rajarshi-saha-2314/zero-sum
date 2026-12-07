@@ -1,5 +1,5 @@
 # The whole system: infrastructure, five services, frontend, Prometheus and Grafana.
-#   ./mvnw package -DskipTests && docker compose up -d --build
+#   docker compose up -d --build      (images compile the code themselves; first build takes a few minutes)
 # Ports are bound to 127.0.0.1 only, so nothing is reachable from other machines. Services talk over the
 # compose network; only the gateway (8080), frontend (3000) and the dev tools are published.
 name: zerosum

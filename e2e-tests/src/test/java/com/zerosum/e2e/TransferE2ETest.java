@@ -3,9 +3,8 @@ package com.zerosum.e2e;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
-import org.openqa.selenium.By;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import org.openqa.selenium.support.ui.Select;
+import com.zerosum.e2e.pages.DashboardPage;
+import com.zerosum.e2e.pages.TransferPage;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
@@ -13,70 +12,45 @@ import org.testng.annotations.Test;
 public class TransferE2ETest extends BaseE2ETest {
 
   private String payeeAccount;
+  private DashboardPage dashboard;
 
   @BeforeClass(dependsOnMethods = "startBrowser")
   public void setUp() throws Exception {
     payeeAccount = Api.customerWithAccount(E2EConfig.uniqueEmail("payee"), null);
-    register(E2EConfig.uniqueEmail("payer"));
+    dashboard = loginPage().register("E2E Payer", E2EConfig.uniqueEmail("payer"), E2EConfig.PASSWORD);
   }
 
   @Test
   public void openAndFundAnAccount() {
-    new Select(visible(By.id("account-type"))).selectByVisibleText("SAVINGS");
-    click("open-account");
-    visible(By.cssSelector("[data-testid=alert-ok]"));
-    wait.until(ExpectedConditions.elementToBeClickable(By.id("deposit-account")));
-    type("deposit-amount", "5000");
-    click("deposit");
-    wait.until(
-        ExpectedConditions.textToBePresentInElementLocated(
-            By.cssSelector("[data-testid=accounts]"), "₹5,000.00"));
+    dashboard.openAccount("SAVINGS").deposit("5000", "₹5,000.00");
   }
 
   @Test(dependsOnMethods = "openAndFundAnAccount")
   public void transferCompletesAndDebitsAmountPlusFee() {
-    driver.get(E2EConfig.baseUrl() + "/transfer");
-    wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("source"), "₹5,000.00"));
-    type("destination", payeeAccount);
-    type("amount", "1000");
-    click("send");
-    wait.until(ExpectedConditions.textToBe(By.id("transfer-status"), "COMPLETED"));
-    assertTrue(visible(By.cssSelector("[data-testid=transfer-result]")).getText().contains("₹1,000.00"));
+    TransferPage transfer = dashboard.goToTransfer().send(payeeAccount, "1000").waitForStatus("COMPLETED");
+    assertTrue(transfer.resultText().contains("₹1,000.00"));
   }
 
   @Test(dependsOnMethods = "transferCompletesAndDebitsAmountPlusFee")
   public void historyShowsTheTransferAndBalancedLedgerLines() {
-    driver.get(E2EConfig.baseUrl() + "/history");
-    wait.until(
-        ExpectedConditions.textToBePresentInElementLocated(
-            By.cssSelector("[data-testid=transfers]"), "COMPLETED"));
-    String ledger = visible(By.cssSelector("[data-testid=ledger]")).getText();
+    String ledger = dashboard.goToHistory().waitForTransferStatus("COMPLETED").ledgerTable();
     assertTrue(ledger.contains("DEPOSIT"), ledger);
     assertTrue(ledger.contains("TRANSFER"), ledger);
   }
 
   @Test(dependsOnMethods = "transferCompletesAndDebitsAmountPlusFee")
   public void transferAboveBalanceFailsAndMovesNothing() {
-    driver.get(E2EConfig.baseUrl() + "/transfer");
-    wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("source"), "₹"));
-    String before = visible(By.id("source")).getText();
-    type("destination", payeeAccount);
-    type("amount", "50000"); // under the per-transfer limit, over the balance
-    click("send");
-    wait.until(ExpectedConditions.textToBe(By.id("transfer-status"), "FAILED"));
-    assertTrue(visible(By.cssSelector("[data-testid=transfer-result]")).getText().contains("INSUFFICIENT_FUNDS"));
-    driver.navigate().refresh();
-    wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("source"), "₹"));
-    assertEquals(visible(By.id("source")).getText(), before);
+    TransferPage transfer = dashboard.goToTransfer();
+    String before = transfer.sourceAccountText();
+    // Under the per-transfer limit, over the balance: accepted, then failed by the saga.
+    transfer.send(payeeAccount, "50000").waitForStatus("FAILED");
+    assertTrue(transfer.resultText().contains("INSUFFICIENT_FUNDS"));
+    assertEquals(dashboard.goToTransfer().sourceAccountText(), before);
   }
 
   @Test(dependsOnMethods = "openAndFundAnAccount")
   public void unknownDestinationIsRejectedWithAMessage() {
-    driver.get(E2EConfig.baseUrl() + "/transfer");
-    wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("source"), "₹"));
-    type("destination", "ZS0000000000");
-    type("amount", "10");
-    click("send");
-    assertTrue(visible(By.cssSelector("[data-testid=alert-error]")).isDisplayed());
+    TransferPage transfer = dashboard.goToTransfer().send("ZS0000000000", "10");
+    assertTrue(!transfer.errorMessage().isBlank());
   }
 }

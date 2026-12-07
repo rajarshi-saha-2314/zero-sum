@@ -11,11 +11,6 @@ command -v ngrok >/dev/null || { echo "ngrok is not installed or not on PATH." >
 DOMAIN=$(sed -n 's/^[[:space:]]*domain:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$TUNNEL_CONFIG" | head -1)
 [[ $DOMAIN != *"<NGROK_DOMAIN>"* ]] || { echo "Set your static domain in $TUNNEL_CONFIG." >&2; exit 1; }
 
-if [[ $(ls ./*-service/target/*-SNAPSHOT.jar api-gateway/target/*-SNAPSHOT.jar 2>/dev/null | wc -l) -lt 5 ]]; then
-  echo "Building service jars..."
-  ./mvnw -B -q package -DskipTests
-fi
-
 echo "Starting Docker stack (demo profile)..."
 docker compose -f docker-compose.yml -f deploy/docker-compose.demo.yml up -d --build
 

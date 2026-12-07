@@ -1,8 +1,14 @@
-# Only the built service jars and the frontend sources are needed in build contexts.
+# Backend build context: sources only. The frontend has its own context (./frontend).
 .git
+.github
 .env
 .env.*
+.demo
+**/target
 **/node_modules
-frontend/dist
-**/target/*
-!**/target/*-SNAPSHOT.jar
+frontend
+e2e-tests
+load-tests
+docs
+deploy/grafana
+deploy/prometheus

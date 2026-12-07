@@ -11,13 +11,6 @@ if (-not (Get-Command ngrok -ErrorAction SilentlyContinue)) { throw 'ngrok is no
 $domain = (Select-String -Path $tunnelConfig -Pattern '^\s*domain:\s*(\S+)').Matches[0].Groups[1].Value
 if ($domain -like '*<NGROK_DOMAIN>*') { throw 'Set your static domain in deploy/ngrok/ngrok.yml.' }
 
-$jars = Get-ChildItem -Path '*-service\target\*-SNAPSHOT.jar', 'api-gateway\target\*-SNAPSHOT.jar' -ErrorAction SilentlyContinue
-if ($jars.Count -lt 5) {
-  Write-Host 'Building service jars...'
-  & .\mvnw.cmd -B -q package -DskipTests
-  if ($LASTEXITCODE -ne 0) { throw 'Maven build failed.' }
-}
-
 Write-Host 'Starting Docker stack (demo profile)...'
 docker compose -f docker-compose.yml -f deploy/docker-compose.demo.yml up -d --build
 if ($LASTEXITCODE -ne 0) { throw 'docker compose failed.' }
