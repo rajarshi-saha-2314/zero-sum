@@ -1,0 +1,4 @@
+# Raw samples and the generated HTML report are large; results/summary.md is kept.
+results/*.jtl
+results/report/
+results/*.log

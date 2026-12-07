@@ -1,0 +1,10 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="ZeroSum E2E" verbose="1">
+  <test name="Customer journeys">
+    <classes>
+      <class name="com.zerosum.e2e.AuthE2ETest"/>
+      <class name="com.zerosum.e2e.TransferE2ETest"/>
+      <class name="com.zerosum.e2e.AdminE2ETest"/>
+    </classes>
+  </test>
+</suite>
