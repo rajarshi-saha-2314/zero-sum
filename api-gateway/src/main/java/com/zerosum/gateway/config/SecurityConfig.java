@@ -45,7 +45,10 @@ public class SecurityConfig {
             auth ->
                 auth.pathMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
                     .permitAll()
-                    .pathMatchers("/actuator/health", "/actuator/health/**")
+                    .pathMatchers("/livez", "/readyz")
+                    .permitAll()
+                    // Only served on the internal management port.
+                    .pathMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus")
                     .permitAll()
                     .pathMatchers(HttpMethod.OPTIONS, "/**")
                     .permitAll()

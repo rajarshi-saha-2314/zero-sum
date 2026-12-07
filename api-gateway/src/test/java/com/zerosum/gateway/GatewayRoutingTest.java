@@ -110,7 +110,9 @@ class GatewayRoutingTest {
     String admin = GatewayTestSupport.token("ADMIN");
     get("/internal/v1/accounts/balances", admin).expectStatus().isForbidden();
     get("/actuator/env", admin).expectStatus().isForbidden();
-    get("/actuator/health", null).expectStatus().isOk();
+    get("/actuator/health", null).expectStatus().isNotFound(); // management port only
+    get("/readyz", null).expectStatus().isOk();
+    get("/livez", null).expectStatus().isOk();
   }
 
   @Test

@@ -28,7 +28,7 @@ export default function App() {
           <NavLink to="/history">History</NavLink>
           {role === 'ADMIN' && <NavLink to="/admin">Reconciliation</NavLink>}
         </nav>
-        <button className="link" onClick={logout} data-testid="logout">
+        <button id="logout" className="link" onClick={logout} data-testid="logout">
           Log out
         </button>
       </header>

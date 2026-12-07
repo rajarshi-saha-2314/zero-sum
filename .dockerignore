@@ -1,0 +1,8 @@
+# Only the built service jars and the frontend sources are needed in build contexts.
+.git
+.env
+.env.*
+**/node_modules
+frontend/dist
+**/target/*
+!**/target/*-SNAPSHOT.jar

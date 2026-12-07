@@ -40,7 +40,7 @@ public class RateLimitFilter implements WebFilter {
           exchange, HttpStatus.PAYLOAD_TOO_LARGE, "VALIDATION_FAILED", "Request body too large");
     }
     String path = exchange.getRequest().getURI().getPath();
-    if (path.startsWith("/actuator/health")) {
+    if (path.startsWith("/actuator/") || path.equals("/livez") || path.equals("/readyz")) {
       return chain.filter(exchange);
     }
     long minute = System.currentTimeMillis() / 60_000;

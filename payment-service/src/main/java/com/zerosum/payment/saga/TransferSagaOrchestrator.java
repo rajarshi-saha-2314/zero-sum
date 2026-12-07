@@ -53,18 +53,21 @@ public class TransferSagaOrchestrator {
   private final Outbox outbox;
   private final JsonMessages json;
   private final TransactionTemplate tx;
+  private final io.micrometer.core.instrument.MeterRegistry metrics;
 
   public TransferSagaOrchestrator(
       TransferRepository transfers,
       ProcessedMessageRepository processed,
       Outbox outbox,
       JsonMessages json,
-      TransactionTemplate tx) {
+      TransactionTemplate tx,
+      io.micrometer.core.instrument.MeterRegistry metrics) {
     this.transfers = transfers;
     this.processed = processed;
     this.outbox = outbox;
     this.json = json;
     this.tx = tx;
+    this.metrics = metrics;
   }
 
   /** Step 1, inside the transaction that saves the PENDING transfer. */
@@ -165,6 +168,15 @@ public class TransferSagaOrchestrator {
   }
 
   private void finished(Transfer transfer, TransferEvent.Type type) {
+    // Dashboard counter; may over-count by one if this transaction rolls back and is redelivered.
+    metrics
+        .counter(
+            "zerosum.transfers.finished",
+            "outcome",
+            type == TransferEvent.Type.TRANSFER_COMPLETED ? "completed" : "failed",
+            "type",
+            transfer.getType().name())
+        .increment();
     outbox.add(
         Topics.TRANSFER_EVENTS,
         transfer.getId(),

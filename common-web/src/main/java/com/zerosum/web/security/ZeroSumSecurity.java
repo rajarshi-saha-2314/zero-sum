@@ -35,7 +35,10 @@ public final class ZeroSumSecurity {
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
             auth -> {
-              auth.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
+              // Services are reachable only inside the Docker network; Prometheus scrapes them
+              // there.
+              auth.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus")
+                  .permitAll();
               auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                   .permitAll();
               serviceRules.customize(auth);

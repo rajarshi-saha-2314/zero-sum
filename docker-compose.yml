@@ -1,6 +1,29 @@
-# Local development infrastructure. Services and frontend are added in later phases.
-# Ports are bound to 127.0.0.1 only, so nothing is reachable from other machines.
+# The whole system: infrastructure, five services, frontend, Prometheus and Grafana.
+#   ./mvnw package -DskipTests && docker compose up -d --build
+# Ports are bound to 127.0.0.1 only, so nothing is reachable from other machines. Services talk over the
+# compose network; only the gateway (8080), frontend (3000) and the dev tools are published.
 name: zerosum
+
+# Shared settings for the four business services (merged with <<:).
+x-service-env: &service-env
+  DB_HOST: postgres
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  JWT_SECRET: ${JWT_SECRET:?set in .env}
+  ACCOUNT_SERVICE_URL: http://account-service:8081
+  PAYMENT_SERVICE_URL: http://payment-service:8082
+  LEDGER_SERVICE_URL: http://ledger-service:8083
+  NOTIFICATION_SERVICE_URL: http://notification-service:8084
+x-service-health: &service-health
+  interval: 5s
+  timeout: 3s
+  retries: 40
+  start_period: 20s
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+
 
 services:
   postgres:
@@ -58,6 +81,95 @@ services:
       timeout: 10s
       retries: 15
       start_period: 15s
+
+  account-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/docker/service.Dockerfile, args: { SERVICE: account-service } }
+    environment:
+      <<: *service-env
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+      ZEROSUM_ADMIN_EMAIL: ${ZEROSUM_ADMIN_EMAIL:-}
+      ZEROSUM_ADMIN_PASSWORD: ${ZEROSUM_ADMIN_PASSWORD:-}
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness | grep -q UP"]
+
+  payment-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/docker/service.Dockerfile, args: { SERVICE: payment-service } }
+    environment:
+      <<: *service-env
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness | grep -q UP"]
+
+  ledger-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/docker/service.Dockerfile, args: { SERVICE: ledger-service } }
+    environment:
+      <<: *service-env
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD}
+      LEDGER_APP_DB_PASSWORD: ${LEDGER_APP_DB_PASSWORD}
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health/readiness | grep -q UP"]
+
+  notification-service:
+    <<: *service
+    build: { context: ., dockerfile: deploy/docker/service.Dockerfile, args: { SERVICE: notification-service } }
+    environment:
+      <<: *service-env
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health/readiness | grep -q UP"]
+
+  api-gateway:
+    build: { context: ., dockerfile: deploy/docker/service.Dockerfile, args: { SERVICE: api-gateway } }
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      account-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      ledger-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    healthcheck:
+      <<: *service-health
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/readyz | grep -q UP"]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api-gateway: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:

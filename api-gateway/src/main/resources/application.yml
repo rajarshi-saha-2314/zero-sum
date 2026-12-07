@@ -28,15 +28,26 @@ zerosum:
     # through the Vite proxy. Kept as a config-driven fallback (empty = CORS off).
     cors-allowed-origins: []
 
+# Actuator (health details, metrics) lives on a separate port that is never published; the public
+# port only answers /livez and /readyz.
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8090}
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+        add-additional-paths: true
 
 logging:
   pattern:

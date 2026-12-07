@@ -18,17 +18,28 @@ and never moved twice, even under retries, partial failures and heavy concurrenc
 ./mvnw spotless:apply    # auto-format Java sources (verify fails on formatting drift)
 ```
 
-## Local infrastructure
+## Run everything in Docker
 
 ```bash
-cp .env.example .env     # then set real passwords
-docker compose up -d --wait
+cp .env.example .env                 # then set real passwords and secrets
+./mvnw package -DskipTests           # images copy the built jars
+docker compose up -d --build --wait
 ```
 
 | Component | Host address | Notes |
 |---|---|---|
+| Frontend | http://localhost:3000 | nginx; proxies `/api` to the gateway |
+| API gateway | http://localhost:8080 | the only API entry point (`/readyz`, `/livez` for health) |
+| Grafana | http://localhost:3001 | user `admin`, password `GRAFANA_ADMIN_PASSWORD`; dashboard "ZeroSum" |
+| Prometheus | http://localhost:9090 | scrapes every service's `/actuator/prometheus` |
 | PostgreSQL 17 | `localhost:5432` | databases `account_db`, `payment_db`, `ledger_db`, `notification_db`, one role each |
 | Kafka 4 (KRaft) | `localhost:9094` | containers use `kafka:9092` |
+
+All ports bind to 127.0.0.1. The services themselves (8081-8084) and the gateway's management port (8090) are
+reachable only inside the compose network. Infrastructure alone: `docker compose up -d postgres kafka`.
+
+The Grafana dashboard shows transfers completed/failed (`zerosum_transfers_finished_total`), gateway traffic by
+status (including 429s), p95 latency and 5xx per service, Kafka messages handled, JVM heap and DB connections.
 
 ## Run a service locally
 
@@ -102,4 +113,12 @@ sleeping."
 ## Tests
 
 - `./mvnw test`: unit tests only (fast, no Docker).
-- `./mvnw verify`: unit and integration tests (`*IT`, real Postgres via Testcontainers; Docker must be running).
+- `./mvnw verify`: unit and integration tests (`*IT`, real Postgres and Kafka via Testcontainers; Docker must be
+  running).
+- Browser E2E ([e2e-tests/](e2e-tests), Selenium 4 + TestNG, headless Chrome) against the running stack:
+  `./mvnw -f e2e-tests/pom.xml test` (`-De2e.baseUrl=...`, `-De2e.headless=false`). The admin test reads
+  `ZEROSUM_ADMIN_EMAIL`/`ZEROSUM_ADMIN_PASSWORD` from the environment and is skipped without them.
+  Covers register/login, wrong password, route protection, open + fund, transfer to COMPLETED, history and ledger,
+  insufficient funds to FAILED with balance unchanged, unknown payee, admin-only page, reconciliation.
+- Load ([load-tests/](load-tests), JMeter): 500 transfers + 500 same-key retries from 20 users, 0 errors, 0
+  reconciliation mismatches. Numbers in [load-tests/results/summary.md](load-tests/results/summary.md).
