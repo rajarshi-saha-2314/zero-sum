@@ -1,0 +1,42 @@
+# Public demo override: docker compose -f docker-compose.yml -f deploy/docker-compose.demo.yml up -d
+# Only the gateway is published (on localhost, for the ngrok agent). Grafana stays on localhost for screenshots.
+# Everything else is reachable only inside the compose network. Needs Docker Compose 2.24+ (!reset).
+
+x-demo-jvm: &demo-jvm
+  restart: unless-stopped
+  mem_limit: 512m
+
+services:
+  postgres:
+    ports: !reset []
+    mem_limit: 512m
+    restart: unless-stopped
+  kafka:
+    ports: !reset []
+    mem_limit: 768m
+    restart: unless-stopped
+  account-service:
+    <<: *demo-jvm
+    environment: { SPRING_PROFILES_ACTIVE: demo, JAVA_OPTS: "-Xmx256m -XX:+ExitOnOutOfMemoryError" }
+  payment-service:
+    <<: *demo-jvm
+    environment: { SPRING_PROFILES_ACTIVE: demo, JAVA_OPTS: "-Xmx256m -XX:+ExitOnOutOfMemoryError" }
+  ledger-service:
+    <<: *demo-jvm
+    environment: { SPRING_PROFILES_ACTIVE: demo, JAVA_OPTS: "-Xmx256m -XX:+ExitOnOutOfMemoryError" }
+  notification-service:
+    <<: *demo-jvm
+    environment: { SPRING_PROFILES_ACTIVE: demo, JAVA_OPTS: "-Xmx256m -XX:+ExitOnOutOfMemoryError" }
+  api-gateway:
+    <<: *demo-jvm
+    environment: { SPRING_PROFILES_ACTIVE: demo, JAVA_OPTS: "-Xmx256m -XX:+ExitOnOutOfMemoryError" }
+  # The UI is served by Vercel in the demo; the local nginx frontend only starts with --profile local-ui.
+  frontend:
+    profiles: ["local-ui"]
+  prometheus:
+    ports: !reset []
+    mem_limit: 256m
+    restart: unless-stopped
+  grafana:
+    mem_limit: 256m
+    restart: unless-stopped

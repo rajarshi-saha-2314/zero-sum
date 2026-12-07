@@ -27,3 +27,6 @@ jmeter.log
 .vscode/
 .DS_Store
 Thumbs.db
+
+# start-demo state (ngrok pid and log)
+.demo/

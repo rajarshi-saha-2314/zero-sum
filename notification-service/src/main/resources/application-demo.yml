@@ -1,0 +1,6 @@
+# Public demo (deploy/docker-compose.demo.yml): no API docs or Swagger UI.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

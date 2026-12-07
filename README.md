@@ -110,6 +110,55 @@ The API base URL comes only from `VITE_API_BASE_URL` (default `/api`). Every req
 `ngrok-skip-browser-warning: true`; network errors and 502/503/504 show "Backend is offline. The demo server may be
 sleeping."
 
+## Live demo (Vercel + ngrok)
+
+```
+Browser → https://<project>.vercel.app (React, Vercel)
+        → /api/* (Vercel rewrite)
+        → https://<your-domain>.ngrok-free.app (ngrok tunnel)
+        → api-gateway on the laptop (Docker Desktop, 127.0.0.1:8080)
+        → account / payment / ledger / notification services → Postgres, Kafka
+```
+
+Only the gateway is exposed. The demo override ([deploy/docker-compose.demo.yml](deploy/docker-compose.demo.yml))
+unpublishes Postgres, Kafka and Prometheus, caps memory (`-Xmx256m` per JVM), sets `restart: unless-stopped` and
+the `demo` profile (no Swagger). Grafana stays on `localhost:3001` for screenshots. See
+[ADR 0004](docs/decisions/0004-cors-and-public-demo.md) for why there is no CORS.
+
+One-time setup (you do these; nothing here touches your accounts):
+
+1. Install ngrok and run `ngrok config add-authtoken <token>`. The token is saved in ngrok's own config in your
+   user profile, never in this repo. In the ngrok dashboard, claim your free static domain.
+2. Put the domain in two places:
+   - `frontend/vercel.json`: replace `<NGROK_DOMAIN>` in `"destination": "https://<NGROK_DOMAIN>/api/:path*"`
+     (domain only, e.g. `your-name.ngrok-free.app`), then commit.
+   - `deploy/ngrok/ngrok.yml`: `cp deploy/ngrok/ngrok.yml.example deploy/ngrok/ngrok.yml` and replace
+     `<NGROK_DOMAIN>`. This file is git-ignored.
+3. In Vercel, import the GitHub repo: root directory `frontend`, framework Vite, build command `npm run build`,
+   output directory `dist`, environment variable `VITE_API_BASE_URL=/api`.
+
+Before each demo:
+
+4. Run `scripts/start-demo.ps1` (Windows) or `scripts/start-demo.sh`. It builds the jars if needed, starts the
+   stack with the demo override, waits for `/readyz`, starts the tunnel and prints the URLs. Open the Vercel URL from
+   another device or network (e.g. phone on mobile data) to confirm. Stop with `scripts/stop-demo.ps1` / `.sh`.
+
+Troubleshooting:
+
+- **ngrok warning page instead of data:** the frontend sends `ngrok-skip-browser-warning: true` on every request;
+  if you call the API by hand, add that header.
+- **502 / "Backend is offline":** the stack or tunnel isn't running. Run the start script and check
+  `docker compose ps` and `.demo/ngrok.log`.
+- **First request slow:** the JVMs warm up (JIT, connection pools) for a few seconds after start. Click around once
+  before presenting.
+- **Laptop sleeps:** the tunnel drops. Disable sleep and keep the charger in during demos.
+
+The demo works only while the laptop, Docker and ngrok are running. Keep a recorded demo video as a backup.
+
+**Moving to an always-on server later:** run the same `docker compose -f docker-compose.yml -f
+deploy/docker-compose.demo.yml up -d` on any Linux VM, put TLS in front of port 8080 (Caddy or nginx), and change
+only the rewrite destination in `frontend/vercel.json` to the VM's domain. Nothing in the frontend code changes.
+
 ## Tests
 
 - `./mvnw test`: unit tests only (fast, no Docker).

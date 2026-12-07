@@ -1,0 +1,9 @@
+# Copy to deploy/ngrok/ngrok.yml (git-ignored) and replace the domain with your free static domain.
+# The authtoken is NOT stored here: run `ngrok config add-authtoken <token>` once; it goes to ngrok's own
+# config file in your user profile, which the start scripts load alongside this one.
+version: 3
+tunnels:
+  zerosum:
+    proto: http
+    addr: 8080                         # the API gateway (published on 127.0.0.1:8080)
+    domain: <NGROK_DOMAIN>             # e.g. your-name.ngrok-free.app
