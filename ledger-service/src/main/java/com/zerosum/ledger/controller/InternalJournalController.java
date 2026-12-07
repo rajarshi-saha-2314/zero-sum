@@ -1,8 +1,8 @@
 package com.zerosum.ledger.controller;
 
 import com.zerosum.common.ledger.JournalEntryRequest;
+import com.zerosum.ledger.controller.dto.RecordedEntry;
 import com.zerosum.ledger.service.LedgerService;
-import com.zerosum.web.client.LedgerClient.RecordedEntry;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;

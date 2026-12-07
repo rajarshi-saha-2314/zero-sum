@@ -13,6 +13,7 @@ import com.zerosum.payment.domain.Transfer;
 import com.zerosum.payment.fee.FeeStrategyResolver;
 import com.zerosum.payment.idempotency.IdempotencyService;
 import com.zerosum.payment.repository.TransferRepository;
+import com.zerosum.payment.saga.TransferSagaOrchestrator;
 import com.zerosum.web.security.CurrentUser;
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +39,7 @@ public class TransferService {
   private final TransferRepository transfers;
   private final FeeStrategyResolver fees;
   private final IdempotencyService idempotency;
-  private final TransferProcessor processor;
+  private final TransferSagaOrchestrator saga;
   private final TransferProperties properties;
   private final TransactionTemplate tx;
 
@@ -47,22 +48,23 @@ public class TransferService {
       TransferRepository transfers,
       FeeStrategyResolver fees,
       IdempotencyService idempotency,
-      TransferProcessor processor,
+      TransferSagaOrchestrator saga,
       TransferProperties properties,
       TransactionTemplate tx) {
     this.accounts = accounts;
     this.transfers = transfers;
     this.fees = fees;
     this.idempotency = idempotency;
-    this.processor = processor;
+    this.saga = saga;
     this.properties = properties;
     this.tx = tx;
   }
 
   /**
-   * Validates, records the transfer (PENDING) together with the idempotency key in one transaction,
-   * then runs it. A repeated key returns the transfer the first request created (in its current
-   * state) and never runs it again.
+   * Validates, then records the transfer (PENDING), the idempotency key and the first saga command
+   * in one transaction. The saga continues asynchronously; the response shows the current state. A
+   * repeated key returns the transfer the first request created (in its current state) and never
+   * runs it again.
    */
   public CreateResult create(
       CurrentUser user, String userToken, CreateTransferRequest request, UUID idempotencyKey) {
@@ -121,13 +123,10 @@ public class TransferService {
                           amount,
                           fee,
                           request.type()));
+              saga.start(transfer); // DebitCommand via the outbox, same transaction
               idempotency.complete(idempotencyKey, 201, new TransferRef(transfer.getId()));
               return new Claim(transfer.getId(), false);
             });
-
-    if (!claim.replayed()) {
-      processor.process(claim.transferId());
-    }
     return new CreateResult(view(claim.transferId()), claim.replayed());
   }
 

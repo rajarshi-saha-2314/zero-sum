@@ -11,10 +11,7 @@ import com.zerosum.web.security.CurrentUser;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -22,20 +19,9 @@ import org.springframework.test.context.ActiveProfiles;
  * database, so each creates its own customers (random emails) instead of relying on clean tables.
  */
 @SpringBootTest
-@Import({TestcontainersConfiguration.class, IntegrationTest.FakeLedger.class})
+@Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 public abstract class IntegrationTest {
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class FakeLedger {
-    @Bean
-    @Primary
-    RecordingLedgerClient recordingLedgerClient() {
-      return new RecordingLedgerClient();
-    }
-  }
-
-  @Autowired protected RecordingLedgerClient ledger;
 
   @Autowired protected AuthService authService;
   @Autowired protected AccountService accountService;

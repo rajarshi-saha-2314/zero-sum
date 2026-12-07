@@ -8,6 +8,13 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/payment_db
     username: payment_user
     password: ${PAYMENT_DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: payment-service
+      auto-offset-reset: earliest
+    producer:
+      acks: all
   jpa:
     hibernate:
       ddl-auto: validate
@@ -31,16 +38,8 @@ zerosum:
       base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
       connect-timeout: PT2S
       read-timeout: PT5S
-    ledger:
-      base-url: ${LEDGER_SERVICE_URL:http://localhost:8083}
-      connect-timeout: PT2S
-      read-timeout: PT5S
   transfers:
     max-amount: 200000.00
-    # Retries of a step whose outcome is unknown (timeout / 5xx). Safe: every step is idempotent.
-    step-retry:
-      max-attempts: 3
-      backoff: PT0.2S
   fees:
     domestic:
       rate: 0.001

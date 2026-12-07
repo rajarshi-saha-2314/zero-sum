@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * Synchronous REST implementation (Phase 2). Internal calls authenticate with this service's own
+ * REST implementation of the account reads. Internal calls authenticate with this service's own
  * SERVICE token (added by {@link ServiceCallInterceptor}); the source-account read forwards the
  * user's token instead.
  */
@@ -53,26 +53,5 @@ public class RestAccountClient implements AccountClient {
                 .uri("/internal/v1/accounts/by-number/{number}", accountNumber)
                 .retrieve()
                 .body(DestinationAccount.class));
-  }
-
-  @Override
-  public OperationResult debit(UUID accountId, OperationRequest request) {
-    return post("/internal/v1/accounts/{id}/debit", accountId, request);
-  }
-
-  @Override
-  public OperationResult credit(UUID accountId, OperationRequest request) {
-    return post("/internal/v1/accounts/{id}/credit", accountId, request);
-  }
-
-  @Override
-  public OperationResult reverseDebit(UUID accountId, OperationRequest request) {
-    return post("/internal/v1/accounts/{id}/reverse-debit", accountId, request);
-  }
-
-  private OperationResult post(String path, UUID accountId, OperationRequest request) {
-    return RemoteCalls.call(
-        () ->
-            http.post().uri(path, accountId).body(request).retrieve().body(OperationResult.class));
   }
 }

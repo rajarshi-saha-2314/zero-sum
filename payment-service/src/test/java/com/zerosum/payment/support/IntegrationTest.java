@@ -1,15 +1,24 @@
 package com.zerosum.payment.support;
 
+import com.zerosum.common.events.AccountCommand;
+import com.zerosum.common.events.AccountEvent;
+import com.zerosum.common.events.RecordJournalEntry;
+import com.zerosum.common.events.Topics;
+import com.zerosum.common.events.TransferEvent;
+import com.zerosum.messaging.JsonMessages;
+import com.zerosum.messaging.OutboxRepository;
 import com.zerosum.payment.controller.dto.TransferDtos.CreateTransferRequest;
+import com.zerosum.payment.domain.TransferStatus;
 import com.zerosum.payment.domain.TransferType;
 import com.zerosum.payment.repository.TransferRepository;
+import com.zerosum.payment.saga.TransferSagaOrchestrator;
 import com.zerosum.payment.service.TransferService;
 import com.zerosum.payment.support.FakeAccountClient.FakeAccount;
 import com.zerosum.web.security.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -25,9 +34,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Full Spring context against a real Postgres, with account-service and ledger-service replaced by
- * {@link FakeAccountClient} and {@link FakeLedgerClient}. Tests share one database and one fake, so
- * each creates its own customers and accounts.
+ * Full Spring context against a real Postgres; account-service's REST reads are faked, and the
+ * saga's Kafka traffic is observed through the outbox table (no broker needed).
  */
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, IntegrationTest.FakeAccounts.class})
@@ -41,32 +49,22 @@ public abstract class IntegrationTest {
     FakeAccountClient fakeAccountClient(JwtDecoder jwtDecoder) {
       return new FakeAccountClient(jwtDecoder);
     }
-
-    @Bean
-    @Primary
-    FakeLedgerClient fakeLedgerClient() {
-      return new FakeLedgerClient();
-    }
   }
 
   @Autowired protected FakeAccountClient accounts;
-  @Autowired protected FakeLedgerClient ledger;
   @Autowired protected TransferService transferService;
   @Autowired protected TransferRepository transferRepository;
+  @Autowired protected TransferSagaOrchestrator saga;
+  @Autowired protected OutboxRepository outbox;
+  @Autowired protected JsonMessages json;
   @Autowired private JwtEncoder jwtEncoder;
-
-  @BeforeEach
-  void resetFaults() {
-    accounts.reset();
-    ledger.reset();
-  }
 
   protected static CurrentUser newCustomer() {
     return CurrentUser.customer(UUID.randomUUID());
   }
 
-  protected FakeAccount openAccount(CurrentUser owner, String balance) {
-    return accounts.open(owner.id(), "SAVINGS", balance);
+  protected FakeAccount openAccount(CurrentUser owner) {
+    return accounts.open(owner.id(), "SAVINGS");
   }
 
   /** A real signed JWT, as account-service would issue at login. */
@@ -97,5 +95,37 @@ public abstract class IntegrationTest {
 
   protected TransferService.CreateResult send(CurrentUser user, CreateTransferRequest request) {
     return send(user, request, UUID.randomUUID());
+  }
+
+  protected List<AccountCommand> commandsFor(UUID transferId) {
+    return outbox.findByTopicOrderByCreatedAt(Topics.ACCOUNT_COMMANDS).stream()
+        .filter(e -> e.getMessageKey().equals(transferId.toString()))
+        .map(e -> json.read(e.getPayload(), AccountCommand.class))
+        .toList();
+  }
+
+  protected List<RecordJournalEntry> ledgerCommandsFor(UUID transferId) {
+    return outbox.findByTopicOrderByCreatedAt(Topics.LEDGER_COMMANDS).stream()
+        .filter(e -> e.getMessageKey().equals(transferId.toString()))
+        .map(e -> json.read(e.getPayload(), RecordJournalEntry.class))
+        .toList();
+  }
+
+  protected List<TransferEvent> transferEventsFor(UUID transferId) {
+    return outbox.findByTopicOrderByCreatedAt(Topics.TRANSFER_EVENTS).stream()
+        .filter(e -> e.getMessageKey().equals(transferId.toString()))
+        .map(e -> json.read(e.getPayload(), TransferEvent.class))
+        .toList();
+  }
+
+  /** Delivers account-service's reply as the Kafka listener would. */
+  protected AccountEvent reply(UUID transferId, AccountEvent.Type type, String errorCode) {
+    AccountEvent event = new AccountEvent(UUID.randomUUID(), type, transferId, null, errorCode);
+    saga.handle(event);
+    return event;
+  }
+
+  protected TransferStatus statusOf(UUID transferId) {
+    return transferRepository.findById(transferId).orElseThrow().getStatus();
   }
 }

@@ -3,11 +3,19 @@
 spring:
   datasource:
     password: provided-by-testcontainers
+  # No broker in most tests: listeners don't start, topics aren't created, the outbox isn't polled.
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
 
 zerosum:
   security:
     jwt:
       secret: test-only-secret-that-is-at-least-32-bytes-long
+  outbox:
+    enabled: false
   admin:
     email: ""
     password: ""

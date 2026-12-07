@@ -15,6 +15,13 @@ spring:
     password: ${LEDGER_DB_PASSWORD}
     placeholders:
       appRole: ledger_app
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    consumer:
+      group-id: ledger-service
+      auto-offset-reset: earliest
+    producer:
+      acks: all
   jpa:
     hibernate:
       ddl-auto: validate

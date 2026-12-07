@@ -2,9 +2,9 @@ package com.zerosum.ledger.support;
 
 import com.zerosum.common.ledger.JournalEntryRequest;
 import com.zerosum.common.money.Money;
+import com.zerosum.ledger.controller.dto.RecordedEntry;
 import com.zerosum.ledger.repository.EntryLineRepository;
 import com.zerosum.ledger.service.LedgerService;
-import com.zerosum.web.client.LedgerClient.RecordedEntry;
 import com.zerosum.web.security.CurrentUser;
 import java.time.Instant;
 import java.util.UUID;

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zerosum.common.events.AccountEvent;
 import com.zerosum.payment.support.FakeAccountClient.FakeAccount;
 import com.zerosum.payment.support.IntegrationTest;
 import com.zerosum.web.security.CurrentUser;
@@ -37,8 +38,8 @@ class TransferApiIT extends IntegrationTest {
   void setUp() {
     alice = newCustomer();
     bob = newCustomer();
-    aliceAccount = openAccount(alice, "10000.00");
-    bobAccount = openAccount(bob, "0.00");
+    aliceAccount = openAccount(alice);
+    bobAccount = openAccount(bob);
   }
 
   /** A transfer request from Alice to Bob, sent as {@code user} (no token if null). */
@@ -58,20 +59,33 @@ class TransferApiIT extends IntegrationTest {
   }
 
   @Test
-  void createReturns201WithLocationAndTheFinalState() throws Exception {
+  void createReturns201WithLocationAndPendingState() throws Exception {
     mvc.perform(transfer(alice, "1000.00"))
         .andExpect(status().isCreated())
         .andExpect(header().string("Location", startsWith("/api/v1/transfers/")))
-        .andExpect(jsonPath("$.status").value("COMPLETED"))
+        .andExpect(jsonPath("$.status").value("PENDING"))
         .andExpect(jsonPath("$.fee").value(2.00))
         .andExpect(jsonPath("$.totalDebited").value(1002.00))
         .andExpect(header().exists("X-Correlation-Id"));
   }
 
   @Test
-  void failedTransferIsStillCreatedWithItsReason() throws Exception {
-    mvc.perform(transfer(alice, "50000.00"))
-        .andExpect(status().isCreated())
+  void stateFollowsTheSaga() throws Exception {
+    String id =
+        objectMapper
+            .readTree(
+                mvc.perform(transfer(alice, "50000.00"))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get("id")
+            .asText();
+
+    reply(UUID.fromString(id), AccountEvent.Type.DEBIT_FAILED, "INSUFFICIENT_FUNDS");
+
+    mvc.perform(get("/api/v1/transfers/" + id).header("Authorization", "Bearer " + tokenFor(alice)))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("FAILED"))
         .andExpect(jsonPath("$.failureCode").value("INSUFFICIENT_FUNDS"));
   }

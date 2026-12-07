@@ -6,8 +6,11 @@ import com.zerosum.account.domain.Account;
 import com.zerosum.account.factory.AccountFactory;
 import com.zerosum.account.idempotency.IdempotencyService;
 import com.zerosum.common.account.SystemAccounts;
+import com.zerosum.common.events.RecordJournalEntry;
+import com.zerosum.common.events.Topics;
 import com.zerosum.common.ledger.JournalEntryRequest;
 import com.zerosum.common.money.Money;
+import com.zerosum.messaging.Outbox;
 import com.zerosum.web.security.CurrentUser;
 import java.time.Instant;
 import java.util.Map;
@@ -44,7 +47,7 @@ public class BalanceService {
   private final IdempotencyService idempotency;
   private final OptimisticLockRetry retry;
   private final TransactionTemplate tx;
-  private final LedgerPosting ledger;
+  private final Outbox outbox;
 
   public BalanceService(
       AccountLocks locks,
@@ -52,13 +55,13 @@ public class BalanceService {
       IdempotencyService idempotency,
       OptimisticLockRetry retry,
       TransactionTemplate tx,
-      LedgerPosting ledger) {
+      Outbox outbox) {
     this.locks = locks;
     this.factory = factory;
     this.idempotency = idempotency;
     this.retry = retry;
     this.tx = tx;
-    this.ledger = ledger;
+    this.outbox = outbox;
   }
 
   public BalanceChangeResponse deposit(
@@ -95,17 +98,24 @@ public class BalanceService {
                       }
                       BalanceChangeResponse applied = apply(operation, user, accountId, amount);
                       idempotency.complete(idempotencyKey, 200, applied);
+                      // Outbox: the ledger entry commits with the balance change, or not at all.
+                      outbox.add(
+                          Topics.LEDGER_COMMANDS,
+                          accountId,
+                          new RecordJournalEntry(
+                              UUID.randomUUID(),
+                              ledgerEntry(operation, idempotencyKey, accountId, amount)));
                       return applied;
                     }));
 
-    // After the commit, so no row lock is held during the network call. Also sent on a replay: a
-    // client retry with the same key re-delivers an entry that didn't reach the ledger the first
-    // time (the ledger ignores a reference it already has).
-    ledger.post(
-        operation == BalanceOperation.DEPOSIT
-            ? JournalEntryRequest.deposit(idempotencyKey, accountId, amount)
-            : JournalEntryRequest.withdrawal(idempotencyKey, accountId, amount));
     return response;
+  }
+
+  private static JournalEntryRequest ledgerEntry(
+      BalanceOperation operation, UUID idempotencyKey, UUID accountId, Money amount) {
+    return operation == BalanceOperation.DEPOSIT
+        ? JournalEntryRequest.deposit(idempotencyKey, accountId, amount)
+        : JournalEntryRequest.withdrawal(idempotencyKey, accountId, amount);
   }
 
   private BalanceChangeResponse apply(

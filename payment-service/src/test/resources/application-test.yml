@@ -3,11 +3,16 @@
 spring:
   datasource:
     password: provided-by-testcontainers
+  # No broker unless a test starts one: listeners off, no topic creation, no outbox polling.
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
 
 zerosum:
+  outbox:
+    enabled: false
   security:
     jwt:
       secret: test-only-secret-that-is-at-least-32-bytes-long
-  transfers:
-    step-retry:
-      backoff: PT0.01S

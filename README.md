@@ -47,7 +47,9 @@ java -jar ledger-service/target/ledger-service-0.1.0-SNAPSHOT.jar     # port 808
 | payment-service | 8082 | http://localhost:8082/swagger-ui/index.html |
 | ledger-service | 8083 | http://localhost:8083/swagger-ui/index.html |
 
-Services find each other via `ACCOUNT_SERVICE_URL` / `LEDGER_SERVICE_URL` (defaults `http://localhost:8081` / `:8083`).
+Services find each other via `ACCOUNT_SERVICE_URL` (default `http://localhost:8081`) and talk through Kafka
+(`KAFKA_BOOTSTRAP_SERVERS`, default `localhost:9094`). Transfers run as an orchestrated Saga with a
+Transactional Outbox: see [docs/transfer-saga-sequence.md](docs/transfer-saga-sequence.md) and [docs/decisions](docs/decisions).
 
 ledger-service connects as `ledger_app`, which may only read and append to the journal; Flyway migrates as the owner
 `ledger_user`. Both roles are created by `deploy/postgres/init` on a fresh volume (`docker compose down -v` to recreate).
@@ -59,6 +61,7 @@ ledger-service connects as `ledger_app`, which may only read and append to the j
    (header `Idempotency-Key: <uuid>`).
 3. `POST :8082/api/v1/transfers` with `Authorization: Bearer <token>`, `Idempotency-Key: <uuid>` and
    `{"sourceAccountId":"<your account id>","destinationAccountNumber":"ZS...","amount":1000.00,"type":"DOMESTIC"}`.
+   The response is `PENDING`; poll `GET :8082/api/v1/transfers/{id}` until `COMPLETED` or `FAILED`.
    Sending the same request again with the same key returns the same transfer and moves no money.
 4. `GET :8083/api/v1/ledger/accounts/{id}/entries` shows the account's journal lines.
 5. As the admin (`ZEROSUM_ADMIN_EMAIL` in `.env`): `POST :8083/api/v1/admin/reconciliation/run` compares every

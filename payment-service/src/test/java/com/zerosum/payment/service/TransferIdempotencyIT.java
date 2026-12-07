@@ -1,14 +1,11 @@
 package com.zerosum.payment.service;
 
-import static com.zerosum.payment.support.FakeAccountClient.DEBIT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zerosum.common.exception.ErrorCode;
 import com.zerosum.common.exception.ZeroSumException;
-import com.zerosum.common.money.Money;
 import com.zerosum.payment.controller.dto.TransferDtos.CreateTransferRequest;
-import com.zerosum.payment.domain.TransferStatus;
 import com.zerosum.payment.domain.TransferType;
 import com.zerosum.payment.support.FakeAccountClient.FakeAccount;
 import com.zerosum.payment.support.IntegrationTest;
@@ -35,8 +32,8 @@ class TransferIdempotencyIT extends IntegrationTest {
   @BeforeEach
   void setUp() {
     alice = newCustomer();
-    aliceAccount = openAccount(alice, "10000.00");
-    bobAccount = openAccount(newCustomer(), "0.00");
+    aliceAccount = openAccount(alice);
+    bobAccount = openAccount(newCustomer());
   }
 
   @Test
@@ -51,9 +48,7 @@ class TransferIdempotencyIT extends IntegrationTest {
     assertThat(first.replayed()).isFalse();
     assertThat(second.replayed()).isTrue();
     assertThat(second.transfer().id()).isEqualTo(first.transfer().id());
-    assertThat(second.transfer().status()).isEqualTo(TransferStatus.COMPLETED);
-    assertThat(accounts.callsTo(DEBIT)).isEqualTo(1);
-    assertThat(accounts.balanceOf(aliceAccount)).isEqualTo(Money.inr("8998.00"));
+    assertThat(commandsFor(first.transfer().id())).hasSize(1); // one debit, not two
   }
 
   @Test
@@ -70,7 +65,6 @@ class TransferIdempotencyIT extends IntegrationTest {
         .isInstanceOfSatisfying(
             ZeroSumException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.IDEMPOTENCY_CONFLICT));
-    assertThat(accounts.balanceOf(aliceAccount)).isEqualTo(Money.inr("8998.00"));
   }
 
   @Test
@@ -104,8 +98,6 @@ class TransferIdempotencyIT extends IntegrationTest {
     Set<UUID> ids = results.stream().map(r -> r.transfer().id()).collect(Collectors.toSet());
     assertThat(ids).hasSize(1);
     assertThat(results.stream().filter(r -> !r.replayed())).hasSize(1);
-    assertThat(accounts.callsTo(DEBIT)).isEqualTo(1);
-    assertThat(accounts.balanceOf(aliceAccount)).isEqualTo(Money.inr("8998.00"));
-    assertThat(accounts.balanceOf(bobAccount)).isEqualTo(Money.inr("1000.00"));
+    assertThat(commandsFor(ids.iterator().next())).hasSize(1); // exactly one debit queued
   }
 }

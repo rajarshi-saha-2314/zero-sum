@@ -8,7 +8,6 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.zerosum.common.exception.ErrorCode;
-import com.zerosum.payment.client.AccountClient.OperationRequest;
 import com.zerosum.web.client.RemoteCallException;
 import com.zerosum.web.client.ServiceCallInterceptor;
 import com.zerosum.web.security.ServiceTokenProvider;
@@ -91,26 +90,22 @@ class RestAccountClientTest {
         objectMapper);
   }
 
-  private static OperationRequest anOperation() {
-    return new OperationRequest(
-        UUID.randomUUID(), UUID.randomUUID(), new java.math.BigDecimal("10.00"), null, null);
-  }
-
   @Test
   void internalCallsCarryAServiceTokenAndTheCorrelationId() {
     body =
         """
-        {"operationId":"%s","transferId":"%s","accountId":"%s","type":"DEBIT",
-         "amount":10.00,"replayed":false}
+        {"id":"%s","accountNumber":"ZS0000000002","customerId":"%s","type":"SAVINGS",
+         "status":"ACTIVE","currency":"INR"}
         """
-            .formatted(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+            .formatted(UUID.randomUUID(), UUID.randomUUID());
     MDC.put("correlationId", "corr-123");
 
-    client.debit(UUID.randomUUID(), anOperation());
+    client.findByNumber("ZS0000000002");
 
     HttpExchange request = lastRequest.get();
-    assertThat(request.getRequestMethod()).isEqualTo("POST");
-    assertThat(request.getRequestURI().getPath()).matches("/internal/v1/accounts/.+/debit");
+    assertThat(request.getRequestMethod()).isEqualTo("GET");
+    assertThat(request.getRequestURI().getPath())
+        .isEqualTo("/internal/v1/accounts/by-number/ZS0000000002");
     assertThat(request.getRequestHeaders().getFirst("X-Correlation-Id")).isEqualTo("corr-123");
     String authorization = request.getRequestHeaders().getFirst("Authorization");
     assertThat(authorization).startsWith("Bearer ");
@@ -152,7 +147,7 @@ class RestAccountClientTest {
          "timestamp":"2026-01-01T00:00:00Z"}
         """;
 
-    assertThatThrownBy(() -> client.debit(UUID.randomUUID(), anOperation()))
+    assertThatThrownBy(() -> client.findByNumber("ZS0000000002"))
         .isInstanceOfSatisfying(
             RemoteCallException.class,
             e -> {
@@ -165,7 +160,7 @@ class RestAccountClientTest {
   void serverErrorMeansOutcomeUnknown() {
     status = 503;
 
-    assertThatThrownBy(() -> client.credit(UUID.randomUUID(), anOperation()))
+    assertThatThrownBy(() -> client.findByNumber("ZS0000000002"))
         .isInstanceOfSatisfying(
             RemoteCallException.class,
             e -> {
@@ -178,7 +173,7 @@ class RestAccountClientTest {
   void readTimeoutMeansOutcomeUnknown() {
     delay = Duration.ofSeconds(2); // read timeout is 500 ms
 
-    assertThatThrownBy(() -> client.debit(UUID.randomUUID(), anOperation()))
+    assertThatThrownBy(() -> client.findByNumber("ZS0000000002"))
         .isInstanceOfSatisfying(
             RemoteCallException.class, e -> assertThat(e.isRejected()).isFalse());
   }

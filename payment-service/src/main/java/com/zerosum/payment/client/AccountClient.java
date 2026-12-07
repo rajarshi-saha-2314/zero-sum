@@ -1,15 +1,10 @@
 package com.zerosum.payment.client;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * What payment-service needs from account-service. Every method throws {@code RemoteCallException}:
- * {@code isRejected()} means "definitely not applied", otherwise the outcome is unknown and the
- * (idempotent) call may be retried.
- *
- * <p>In Phase 4 the three money-moving calls become Kafka commands; the interface keeps the
- * transfer logic independent of the transport.
+ * The account reads payment-service needs while validating a transfer (REST). The money moves
+ * themselves are Kafka commands (see TransferSagaOrchestrator). Throws {@code RemoteCallException}.
  */
 public interface AccountClient {
 
@@ -17,12 +12,6 @@ public interface AccountClient {
   SourceAccount getOwnAccount(UUID accountId, String userToken);
 
   DestinationAccount findByNumber(String accountNumber);
-
-  OperationResult debit(UUID accountId, OperationRequest request);
-
-  OperationResult credit(UUID accountId, OperationRequest request);
-
-  OperationResult reverseDebit(UUID accountId, OperationRequest request);
 
   record SourceAccount(
       UUID id, String accountNumber, String type, String status, String currency) {}
@@ -34,15 +23,4 @@ public interface AccountClient {
       return "SYSTEM".equals(type);
     }
   }
-
-  record OperationRequest(
-      UUID operationId, UUID transferId, BigDecimal amount, BigDecimal fee, UUID requestedBy) {}
-
-  record OperationResult(
-      UUID operationId,
-      UUID transferId,
-      UUID accountId,
-      String type,
-      BigDecimal amount,
-      boolean replayed) {}
 }
