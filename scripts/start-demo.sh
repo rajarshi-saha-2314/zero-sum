@@ -38,7 +38,7 @@ echo "Gateway is UP."
 # The token is handed to the ngrok process only, via its environment.
 mkdir -p .demo
 PORT=${GATEWAY_URL##*:}
-NGROK_AUTHTOKEN="$TOKEN" nohup ngrok http "$PORT" --url "https://$DOMAIN" --log .demo/ngrok.log >/dev/null 2>&1 &
+NGROK_AUTHTOKEN="$TOKEN" nohup ngrok http "$PORT" --domain "$DOMAIN" --log .demo/ngrok.log >/dev/null 2>&1 &
 echo $! > .demo/ngrok.pid
 
 deadline=$((SECONDS + 30))

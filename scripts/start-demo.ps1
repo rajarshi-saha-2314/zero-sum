@@ -54,7 +54,7 @@ $stateDir = Join-Path $root '.demo'
 New-Item -ItemType Directory -Force $stateDir | Out-Null
 $env:NGROK_AUTHTOKEN = $token
 $upstream = ([Uri]$gatewayUrl).Port
-$ngrok = Start-Process ngrok -ArgumentList @('http', "$upstream", '--url', "https://$domain", '--log', (Join-Path $stateDir 'ngrok.log')) -WindowStyle Minimized -PassThru
+$ngrok = Start-Process ngrok -ArgumentList @('http', "$upstream", '--domain', $domain, '--log', (Join-Path $stateDir 'ngrok.log')) -WindowStyle Minimized -PassThru
 Remove-Item Env:NGROK_AUTHTOKEN
 $ngrok.Id | Set-Content (Join-Path $stateDir 'ngrok.pid')
 

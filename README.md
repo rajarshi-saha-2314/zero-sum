@@ -213,7 +213,7 @@ Before each demo:
    - writes `NGROK_DOMAIN` into the rewrite in `frontend/vercel.json`. Vercel can't read `.env`, so the first time
      (or after changing domains) it asks you to commit and push that file so Vercel redeploys.
    - starts the stack with the demo override and waits for `/readyz`;
-   - starts `ngrok http 8080 --url https://$NGROK_DOMAIN`, passing the token only to the ngrok process;
+   - starts `ngrok http 8080 --domain $NGROK_DOMAIN`, passing the token only to the ngrok process;
    - checks `https://$NGROK_DOMAIN/readyz` and that `$VERCEL_APP_URL/api/...` reaches the gateway (expects 401);
    - prints the demo, public API and local URLs.
 
