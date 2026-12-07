@@ -1,6 +1,62 @@
 spring:
   application:
     name: ledger-service
+  # Local runs read secrets from the repo's .env (git-ignored). In Docker, real env vars are used.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  # The app connects as ledger_app, which may only SELECT/INSERT the journal tables. Flyway
+  # migrates as the owner, ledger_user. Two roles, so the running service cannot rewrite history.
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/ledger_db
+    username: ledger_app
+    password: ${LEDGER_APP_DB_PASSWORD}
+  flyway:
+    user: ledger_user
+    password: ${LEDGER_DB_PASSWORD}
+    placeholders:
+      appRole: ledger_app
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
 
 server:
   port: 8083
+
+zerosum:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: zerosum
+      ttl: PT1H
+  clients:
+    account:
+      base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+      connect-timeout: PT2S
+      read-timeout: PT10S
+  reconciliation:
+    cron: "0 0 2 * * *"
+    zone: Asia/Kolkata
+    # A transfer in flight makes an account differ for a moment (account-service has moved the
+    # money, the ledger entry follows). Mismatches are re-checked after this delay and reported
+    # only if they persist.
+    recheck-delay: PT5S
+    reports-shown: 20
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "

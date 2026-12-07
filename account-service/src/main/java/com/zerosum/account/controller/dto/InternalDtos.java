@@ -35,6 +35,20 @@ public final class InternalDtos {
     }
   }
 
+  /** One account's current balance, for ledger reconciliation. */
+  public record AccountBalance(
+      UUID id, String accountNumber, AccountType type, BigDecimal balance, String currency) {
+
+    public static AccountBalance from(Account account) {
+      return new AccountBalance(
+          account.getId(),
+          account.getAccountNumber(),
+          account.getType(),
+          account.getBalance().amount(),
+          account.getBalance().currency().getCurrencyCode());
+    }
+  }
+
   /**
    * One transfer step. {@code operationId} makes it idempotent: the caller reuses it on retry.
    *

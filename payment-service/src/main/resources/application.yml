@@ -31,6 +31,10 @@ zerosum:
       base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
       connect-timeout: PT2S
       read-timeout: PT5S
+    ledger:
+      base-url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+      connect-timeout: PT2S
+      read-timeout: PT5S
   transfers:
     max-amount: 200000.00
     # Retries of a step whose outcome is unknown (timeout / 5xx). Safe: every step is idempotent.

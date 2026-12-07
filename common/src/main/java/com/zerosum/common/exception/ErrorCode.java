@@ -22,6 +22,8 @@ public enum ErrorCode {
   ACCOUNT_NOT_ACTIVE(422),
   LIMIT_EXCEEDED(422),
   CURRENCY_MISMATCH(422),
+  /** A journal entry whose debits and credits differ, or with fewer than two lines. */
+  UNBALANCED_ENTRY(422),
   INTERNAL_ERROR(500),
   /** Another service failed or timed out; the outcome of the call is unknown. */
   DOWNSTREAM_UNAVAILABLE(503);

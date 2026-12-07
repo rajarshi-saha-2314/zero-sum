@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.zerosum.account.controller.dto.InternalDtos.OperationRequest;
 import com.zerosum.account.controller.dto.InternalDtos.OperationResponse;
 import com.zerosum.account.domain.AccountStatus;
-import com.zerosum.account.domain.SystemAccounts;
 import com.zerosum.account.support.IntegrationTest;
+import com.zerosum.common.account.SystemAccounts;
 import com.zerosum.common.exception.ErrorCode;
 import com.zerosum.common.exception.ZeroSumException;
 import com.zerosum.common.money.Money;

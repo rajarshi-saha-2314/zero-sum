@@ -3,9 +3,10 @@ package com.zerosum.account.service;
 import com.zerosum.account.controller.dto.AccountDtos.BalanceChangeResponse;
 import com.zerosum.account.controller.dto.AccountDtos.BalanceOperation;
 import com.zerosum.account.domain.Account;
-import com.zerosum.account.domain.SystemAccounts;
 import com.zerosum.account.factory.AccountFactory;
 import com.zerosum.account.idempotency.IdempotencyService;
+import com.zerosum.common.account.SystemAccounts;
+import com.zerosum.common.ledger.JournalEntryRequest;
 import com.zerosum.common.money.Money;
 import com.zerosum.web.security.CurrentUser;
 import java.time.Instant;
@@ -43,18 +44,21 @@ public class BalanceService {
   private final IdempotencyService idempotency;
   private final OptimisticLockRetry retry;
   private final TransactionTemplate tx;
+  private final LedgerPosting ledger;
 
   public BalanceService(
       AccountLocks locks,
       AccountFactory factory,
       IdempotencyService idempotency,
       OptimisticLockRetry retry,
-      TransactionTemplate tx) {
+      TransactionTemplate tx,
+      LedgerPosting ledger) {
     this.locks = locks;
     this.factory = factory;
     this.idempotency = idempotency;
     this.retry = retry;
     this.tx = tx;
+    this.ledger = ledger;
   }
 
   public BalanceChangeResponse deposit(
@@ -78,20 +82,30 @@ public class BalanceService {
             operation.name(), accountId.toString(), amount.toString(), user.id().toString());
 
     // Each retry attempt is a fresh transaction (see OptimisticLockRetry).
-    return retry.execute(
-        () ->
-            tx.execute(
-                status -> {
-                  Optional<BalanceChangeResponse> replay =
-                      idempotency.claim(
-                          idempotencyKey, user.id(), requestHash, BalanceChangeResponse.class);
-                  if (replay.isPresent()) {
-                    return replay.get();
-                  }
-                  BalanceChangeResponse response = apply(operation, user, accountId, amount);
-                  idempotency.complete(idempotencyKey, 200, response);
-                  return response;
-                }));
+    BalanceChangeResponse response =
+        retry.execute(
+            () ->
+                tx.execute(
+                    status -> {
+                      Optional<BalanceChangeResponse> replay =
+                          idempotency.claim(
+                              idempotencyKey, user.id(), requestHash, BalanceChangeResponse.class);
+                      if (replay.isPresent()) {
+                        return replay.get();
+                      }
+                      BalanceChangeResponse applied = apply(operation, user, accountId, amount);
+                      idempotency.complete(idempotencyKey, 200, applied);
+                      return applied;
+                    }));
+
+    // After the commit, so no row lock is held during the network call. Also sent on a replay: a
+    // client retry with the same key re-delivers an entry that didn't reach the ledger the first
+    // time (the ledger ignores a reference it already has).
+    ledger.post(
+        operation == BalanceOperation.DEPOSIT
+            ? JournalEntryRequest.deposit(idempotencyKey, accountId, amount)
+            : JournalEntryRequest.withdrawal(idempotencyKey, accountId, amount));
+    return response;
   }
 
   private BalanceChangeResponse apply(

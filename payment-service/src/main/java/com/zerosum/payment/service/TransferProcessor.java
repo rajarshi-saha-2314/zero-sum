@@ -1,10 +1,12 @@
 package com.zerosum.payment.service;
 
 import com.zerosum.common.exception.ErrorCode;
+import com.zerosum.common.ledger.JournalEntryRequest;
 import com.zerosum.payment.client.AccountClient;
 import com.zerosum.payment.client.AccountClient.OperationRequest;
 import com.zerosum.payment.domain.Transfer;
 import com.zerosum.payment.repository.TransferRepository;
+import com.zerosum.web.client.LedgerClient;
 import com.zerosum.web.client.RemoteCallException;
 import java.time.Duration;
 import java.util.UUID;
@@ -16,8 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Runs a transfer's steps synchronously over REST (Phase 2). Phase 4 replaces this with the
- * Kafka-driven Saga orchestrator; the decision rules below stay the same:
+ * Runs a transfer's steps synchronously over REST (Phases 2-3): debit, credit, ledger entry. Phase
+ * 4 replaces this with the Kafka-driven Saga orchestrator; the decision rules below stay the same:
  *
  * <ul>
  *   <li>Debit <b>rejected</b> (e.g. insufficient funds): nothing moved, transfer FAILED.
@@ -46,16 +48,19 @@ public class TransferProcessor {
   private record StepResult(Outcome outcome, ErrorCode code) {}
 
   private final AccountClient accounts;
+  private final LedgerClient ledger;
   private final TransferRepository transfers;
   private final TransactionTemplate tx;
   private final TransferProperties.StepRetry retry;
 
   public TransferProcessor(
       AccountClient accounts,
+      LedgerClient ledger,
       TransferRepository transfers,
       TransactionTemplate tx,
       TransferProperties properties) {
     this.accounts = accounts;
+    this.ledger = ledger;
     this.transfers = transfers;
     this.tx = tx;
     this.retry = properties.stepRetry();
@@ -89,15 +94,35 @@ public class TransferProcessor {
         case UNKNOWN ->
             log.error("Credit outcome unknown after retries; transfer left DEBITED for recovery");
         case APPLIED -> {
-          update(
-              transferId,
-              t -> {
-                t.markCredited();
-                t.markCompleted();
-              });
-          log.info("Transfer completed");
+          update(transferId, Transfer::markCredited);
+          record(transfer);
         }
       }
+    }
+  }
+
+  /**
+   * Money has fully moved; the transfer is COMPLETED only once the ledger has the entry. If the
+   * ledger can't be reached it stays CREDITED: retrying later is safe (the entry's reference is the
+   * transfer id) and nothing must be reversed, since both balances are already right.
+   */
+  private void record(Transfer transfer) {
+    StepResult recorded =
+        runStep(
+            "ledger",
+            () ->
+                ledger.record(
+                    JournalEntryRequest.transfer(
+                        transfer.getId(),
+                        transfer.getSourceAccountId(),
+                        transfer.getDestinationAccountId(),
+                        transfer.getAmount(),
+                        transfer.getFee())));
+    if (recorded.outcome() == Outcome.APPLIED) {
+      update(transfer.getId(), Transfer::markCompleted);
+      log.info("Transfer completed");
+    } else {
+      log.error("Ledger entry not recorded ({}); transfer left CREDITED for recovery", recorded);
     }
   }
 

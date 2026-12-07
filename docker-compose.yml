@@ -13,6 +13,7 @@ services:
       ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?set in .env}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?set in .env}
       LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD:?set in .env}
+      LEDGER_APP_DB_PASSWORD: ${LEDGER_APP_DB_PASSWORD:?set in .env}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set in .env}
     ports:
       - "127.0.0.1:5432:5432"

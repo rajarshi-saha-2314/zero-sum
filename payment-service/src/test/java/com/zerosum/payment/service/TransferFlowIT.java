@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zerosum.common.exception.ErrorCode;
 import com.zerosum.common.exception.ZeroSumException;
+import com.zerosum.common.ledger.JournalEntryRequest;
 import com.zerosum.common.money.Money;
 import com.zerosum.payment.client.AccountClient.OperationRequest;
 import com.zerosum.payment.controller.dto.TransferDtos.CreateTransferRequest;
@@ -64,6 +65,40 @@ class TransferFlowIT extends IntegrationTest {
     assertThat(feesCollected()).isEqualTo(Money.inr("2.00"));
     assertThat(transferRepository.findById(transfer.id()).orElseThrow().getStatus())
         .isEqualTo(TransferStatus.COMPLETED);
+    assertThat(ledger.forTransfer(transfer.id()))
+        .containsExactly(
+            JournalEntryRequest.transfer(
+                transfer.id(),
+                aliceAccount.id,
+                bobAccount.id,
+                Money.inr("1000.00"),
+                Money.inr("2.00")));
+  }
+
+  @Test
+  void ledgerOutageLeavesTheTransferCreditedWithoutReversingIt() {
+    ledger.failNext(3);
+
+    TransferResponse transfer =
+        send(alice, request(aliceAccount, bobAccount, "1000.00", TransferType.DOMESTIC)).transfer();
+
+    // Both balances are already right; only the ledger entry is missing, so nothing is undone.
+    assertThat(transfer.status()).isEqualTo(TransferStatus.CREDITED);
+    assertThat(accounts.callsTo(REVERSE_DEBIT)).isZero();
+    assertThat(accounts.balanceOf(aliceAccount)).isEqualTo(Money.inr("8998.00"));
+    assertThat(accounts.balanceOf(bobAccount)).isEqualTo(Money.inr("1000.00"));
+    assertThat(ledger.forTransfer(transfer.id())).isEmpty();
+  }
+
+  @Test
+  void ledgerBlipIsRetried() {
+    ledger.failNext(1);
+
+    TransferResponse transfer =
+        send(alice, request(aliceAccount, bobAccount, "1000.00", TransferType.DOMESTIC)).transfer();
+
+    assertThat(transfer.status()).isEqualTo(TransferStatus.COMPLETED);
+    assertThat(ledger.forTransfer(transfer.id())).hasSize(1);
   }
 
   @Test
@@ -89,6 +124,7 @@ class TransferFlowIT extends IntegrationTest {
     assertThat(transfer.status()).isEqualTo(TransferStatus.FAILED);
     assertThat(transfer.failureCode()).isEqualTo("INSUFFICIENT_FUNDS");
     assertThat(accounts.callsTo(CREDIT)).isZero();
+    assertThat(ledger.forTransfer(transfer.id())).isEmpty();
     assertUntouched();
   }
 
@@ -103,6 +139,7 @@ class TransferFlowIT extends IntegrationTest {
     assertThat(transfer.failureCode()).isEqualTo("ACCOUNT_NOT_ACTIVE");
     assertThat(accounts.callsTo(CREDIT)).isEqualTo(1); // a rejection is final: no retry
     assertThat(accounts.callsTo(REVERSE_DEBIT)).isEqualTo(1);
+    assertThat(ledger.forTransfer(transfer.id())).isEmpty(); // no completed entry
     assertUntouched();
   }
 

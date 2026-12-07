@@ -25,9 +25,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Full Spring context against a real Postgres, with account-service replaced by {@link
- * FakeAccountClient}. Tests share one database and one fake, so each creates its own customers and
- * accounts.
+ * Full Spring context against a real Postgres, with account-service and ledger-service replaced by
+ * {@link FakeAccountClient} and {@link FakeLedgerClient}. Tests share one database and one fake, so
+ * each creates its own customers and accounts.
  */
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, IntegrationTest.FakeAccounts.class})
@@ -41,9 +41,16 @@ public abstract class IntegrationTest {
     FakeAccountClient fakeAccountClient(JwtDecoder jwtDecoder) {
       return new FakeAccountClient(jwtDecoder);
     }
+
+    @Bean
+    @Primary
+    FakeLedgerClient fakeLedgerClient() {
+      return new FakeLedgerClient();
+    }
   }
 
   @Autowired protected FakeAccountClient accounts;
+  @Autowired protected FakeLedgerClient ledger;
   @Autowired protected TransferService transferService;
   @Autowired protected TransferRepository transferRepository;
   @Autowired private JwtEncoder jwtEncoder;
@@ -51,6 +58,7 @@ public abstract class IntegrationTest {
   @BeforeEach
   void resetFaults() {
     accounts.reset();
+    ledger.reset();
   }
 
   protected static CurrentUser newCustomer() {

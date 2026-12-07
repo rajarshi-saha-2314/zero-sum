@@ -1,0 +1,9 @@
+# Hermetic test settings: the database comes from Testcontainers (see TestcontainersConfiguration)
+# and account-service is replaced by FakeAccountClient.
+zerosum:
+  security:
+    jwt:
+      secret: test-only-secret-that-is-at-least-32-bytes-long
+  reconciliation:
+    cron: "-" # disabled; tests trigger runs themselves
+    recheck-delay: PT0.2S

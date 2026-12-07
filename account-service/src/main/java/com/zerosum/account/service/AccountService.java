@@ -1,6 +1,7 @@
 package com.zerosum.account.service;
 
 import com.zerosum.account.controller.dto.AccountDtos.AccountResponse;
+import com.zerosum.account.controller.dto.InternalDtos.AccountBalance;
 import com.zerosum.account.domain.Account;
 import com.zerosum.account.domain.AccountStatus;
 import com.zerosum.account.domain.AccountType;
@@ -45,6 +46,11 @@ public class AccountService {
     return accounts.findByCustomerIdOrderByCreatedAtAsc(user.id()).stream()
         .map(AccountResponse::from)
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<AccountBalance> allBalances() {
+    return accounts.findAllByOrderByAccountNumberAsc().stream().map(AccountBalance::from).toList();
   }
 
   @Transactional(readOnly = true)

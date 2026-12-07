@@ -1,8 +1,11 @@
-package com.zerosum.account.domain;
+package com.zerosum.common.account;
 
 import java.util.UUID;
 
-/** Well-known ids of the bank-owned accounts seeded by Flyway (V3__seed_system_accounts.sql). */
+/**
+ * Well-known ids of the bank-owned accounts, seeded by account-service
+ * (V3__seed_system_accounts.sql) and referenced by the ledger postings of every service.
+ */
 public final class SystemAccounts {
 
   /** Money entering or leaving the bank (deposits and withdrawals). */

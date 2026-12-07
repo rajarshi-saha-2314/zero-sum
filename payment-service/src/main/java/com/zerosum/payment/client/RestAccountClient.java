@@ -3,11 +3,9 @@ package com.zerosum.payment.client;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zerosum.web.client.RemoteCalls;
 import com.zerosum.web.client.ServiceCallInterceptor;
-import java.net.http.HttpClient;
+import com.zerosum.web.client.ServiceClients;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -26,18 +24,14 @@ public class RestAccountClient implements AccountClient {
       AccountClientProperties properties,
       ServiceCallInterceptor serviceCalls,
       ObjectMapper objectMapper) {
-    HttpClient httpClient =
-        HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
-    JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-    requestFactory.setReadTimeout(properties.readTimeout());
     this.http =
-        builder
-            .baseUrl(properties.baseUrl())
-            .requestFactory(requestFactory)
-            .requestInterceptor(serviceCalls)
-            .defaultStatusHandler(
-                HttpStatusCode::isError, RemoteCalls.apiErrorHandler(objectMapper))
-            .build();
+        ServiceClients.create(
+            builder,
+            properties.baseUrl(),
+            properties.connectTimeout(),
+            properties.readTimeout(),
+            serviceCalls,
+            objectMapper);
   }
 
   @Override

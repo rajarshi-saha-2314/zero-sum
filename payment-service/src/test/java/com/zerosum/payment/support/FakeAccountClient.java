@@ -1,5 +1,6 @@
 package com.zerosum.payment.support;
 
+import com.zerosum.common.account.SystemAccounts;
 import com.zerosum.common.exception.ErrorCode;
 import com.zerosum.common.money.Money;
 import com.zerosum.payment.client.AccountClient;
@@ -35,7 +36,6 @@ public class FakeAccountClient implements AccountClient {
   public static final String CREDIT = "credit";
   public static final String REVERSE_DEBIT = "reverse-debit";
 
-  private static final UUID FEES_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
   private static final AtomicLong NUMBERS = new AtomicLong(1_000_000_000L);
 
   public static final class FakeAccount {
@@ -67,7 +67,7 @@ public class FakeAccountClient implements AccountClient {
   public FakeAccountClient(JwtDecoder jwtDecoder) {
     this.jwtDecoder = jwtDecoder;
     this.fees = new FakeAccount(null, "SYSTEM", Money.inr("0.00"));
-    accounts.put(FEES_ID, fees);
+    accounts.put(SystemAccounts.FEES_ID, fees);
   }
 
   // ---- test controls ----

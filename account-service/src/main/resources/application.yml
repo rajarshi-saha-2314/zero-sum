@@ -41,6 +41,11 @@ zerosum:
     optimistic:
       max-retries: 3
       backoff: PT0.05S
+  clients:
+    ledger:
+      base-url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+      connect-timeout: PT2S
+      read-timeout: PT5S
   idempotency:
     retention: PT24H
     cleanup-cron: "0 0 * * * *"
