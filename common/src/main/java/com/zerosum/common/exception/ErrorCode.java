@@ -22,6 +22,8 @@ public enum ErrorCode {
   ACCOUNT_NOT_ACTIVE(422),
   LIMIT_EXCEEDED(422),
   CURRENCY_MISMATCH(422),
+  /** Too many requests from one client (gateway rate limit). */
+  RATE_LIMITED(429),
   /** A journal entry whose debits and credits differ, or with fewer than two lines. */
   UNBALANCED_ENTRY(422),
   INTERNAL_ERROR(500),

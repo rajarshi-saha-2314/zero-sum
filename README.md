@@ -35,14 +35,16 @@ docker compose up -d --wait
 With the infrastructure up, from the repo root (so the service finds `.env`):
 
 ```bash
-./mvnw -pl account-service,payment-service,ledger-service -am package -DskipTests
+./mvnw -pl account-service,payment-service,ledger-service,api-gateway -am package -DskipTests
 java -jar account-service/target/account-service-0.1.0-SNAPSHOT.jar   # port 8081
 java -jar payment-service/target/payment-service-0.1.0-SNAPSHOT.jar   # port 8082, calls 8081 + 8083
 java -jar ledger-service/target/ledger-service-0.1.0-SNAPSHOT.jar     # port 8083, calls 8081
+java -jar api-gateway/target/api-gateway-0.1.0-SNAPSHOT.jar           # port 8080, the only public entry point
 ```
 
 | Service | Port | Swagger UI |
 |---|---|---|
+| api-gateway | 8080 | (routes `/api/v1/**` to the services below) |
 | account-service | 8081 | http://localhost:8081/swagger-ui/index.html |
 | payment-service | 8082 | http://localhost:8082/swagger-ui/index.html |
 | ledger-service | 8083 | http://localhost:8083/swagger-ui/index.html |
@@ -53,6 +55,15 @@ Transactional Outbox: see [docs/transfer-saga-sequence.md](docs/transfer-saga-se
 
 ledger-service connects as `ledger_app`, which may only read and append to the journal; Flyway migrates as the owner
 `ledger_user`. Both roles are created by `deploy/postgres/init` on a fresh volume (`docker compose down -v` to recreate).
+
+### API gateway
+
+Clients talk only to the gateway on `:8080`. It validates the JWT (signature, issuer, expiry) before a request
+reaches a service, requires `ADMIN` for `/api/v1/admin/**`, never exposes `/internal/**` or actuator endpoints other
+than health, adds an `X-Correlation-Id` (kept if the client sent a well-formed one), rate-limits per client IP
+(`RATE_LIMIT_PER_MINUTE`, default 600; 429 `RATE_LIMITED`) and rejects bodies over 64 KB (413). Each service still
+checks the token itself (defence in depth). The steps below use the services' own ports; through the gateway, use
+`:8080` for all of them.
 
 ### Try a transfer
 

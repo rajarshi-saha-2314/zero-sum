@@ -1,6 +1,42 @@
 spring:
   application:
     name: api-gateway
+  # Local runs read secrets from the repo's .env (git-ignored). In Docker, real env vars are used.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
 
 server:
   port: 8080
+  # Behind Vercel -> ngrok the client IP arrives in X-Forwarded-For; use it for logs and rate limits.
+  forward-headers-strategy: framework
+
+zerosum:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: zerosum
+  gateway:
+    routes:
+      account-uri: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+      payment-uri: ${PAYMENT_SERVICE_URL:http://localhost:8082}
+      ledger-uri: ${LEDGER_SERVICE_URL:http://localhost:8083}
+    rate-limit:
+      requests-per-minute: ${RATE_LIMIT_PER_MINUTE:600}
+    max-request-bytes: 65536
+    # Not needed in practice: production is same-origin through the Vercel rewrite and dev goes
+    # through the Vite proxy. Kept as a config-driven fallback (empty = CORS off).
+    cors-allowed-origins: []
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
