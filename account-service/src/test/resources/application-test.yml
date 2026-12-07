@@ -1,0 +1,16 @@
+# Hermetic test settings: the datasource comes from Testcontainers (@ServiceConnection), and no
+# values from the developer's .env are needed.
+spring:
+  datasource:
+    password: provided-by-testcontainers
+
+zerosum:
+  security:
+    jwt:
+      secret: test-only-secret-that-is-at-least-32-bytes-long
+  admin:
+    email: ""
+    password: ""
+  retry:
+    optimistic:
+      backoff: PT0.01S

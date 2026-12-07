@@ -1,0 +1,13 @@
+# Hermetic test settings: the datasource comes from Testcontainers (@ServiceConnection), and
+# account-service is replaced by FakeAccountClient, so no values from the developer's .env are needed.
+spring:
+  datasource:
+    password: provided-by-testcontainers
+
+zerosum:
+  security:
+    jwt:
+      secret: test-only-secret-that-is-at-least-32-bytes-long
+  transfers:
+    step-retry:
+      backoff: PT0.01S

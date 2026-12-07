@@ -1,6 +1,66 @@
 spring:
   application:
     name: payment-service
+  # Local runs read secrets from the repo's .env (git-ignored). In Docker, real env vars are used.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/payment_db
+    username: payment_user
+    password: ${PAYMENT_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
 
 server:
   port: 8082
+
+zerosum:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: zerosum
+      ttl: PT1H
+  clients:
+    account:
+      base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+      connect-timeout: PT2S
+      read-timeout: PT5S
+  transfers:
+    max-amount: 200000.00
+    # Retries of a step whose outcome is unknown (timeout / 5xx). Safe: every step is idempotent.
+    step-retry:
+      max-attempts: 3
+      backoff: PT0.2S
+  fees:
+    domestic:
+      rate: 0.001
+      minimum: 2.00
+      maximum: 25.00
+    international:
+      rate: 0.01
+      flat: 50.00
+    premium:
+      international-discount: 0.50
+  idempotency:
+    retention: PT24H
+    cleanup-cron: "0 0 * * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] [%X{transferId:-}] "

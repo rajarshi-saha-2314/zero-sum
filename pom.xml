@@ -20,6 +20,7 @@
 
   <modules>
     <module>common</module>
+    <module>common-web</module>
     <module>account-service</module>
     <module>payment-service</module>
     <module>ledger-service</module>
@@ -34,6 +35,9 @@
     <spotless.version>3.12.0</spotless.version>
     <!-- 1.37.0 fails under Spotless 3.12.0 (NoClassDefFoundError: org.commonmark...); 1.36.1 works. -->
     <google-java-format.version>1.36.1</google-java-format.version>
+    <springdoc.version>2.8.17</springdoc.version>
+    <!-- Filled by maven-dependency-plugin:properties; overridable by JaCoCo etc. -->
+    <argLine/>
   </properties>
 
   <dependencyManagement>
@@ -50,11 +54,58 @@
         <artifactId>common</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.zerosum</groupId>
+        <artifactId>common-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
   <build>
     <plugins>
+      <!-- Exposes ${org.mockito:mockito-core:jar} so Mockito loads as an agent instead of
+           self-attaching at runtime (which future JDKs will block). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Unit tests: *Test / *Tests, run by `mvnw test`. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
+      </plugin>
+      <!-- Integration tests: *IT (Testcontainers), run by `mvnw verify`. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Formatting is enforced: `verify` fails on drift; run `mvnw spotless:apply` to fix. -->
       <plugin>
         <groupId>com.diffplug.spotless</groupId>
